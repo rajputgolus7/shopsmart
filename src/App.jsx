@@ -92,7 +92,7 @@ function App() {
           style={{ cursor: 'pointer' }}
         >
           <img
-            src="https://static.thenounproject.com/png/2968-200.png"
+            src="https://uxwing.com/wp-content/themes/uxwing/download/e-commerce-currency-shopping/shopping-cart-white-icon.png"
             alt="Cart"
             className="img-cart"
           />
