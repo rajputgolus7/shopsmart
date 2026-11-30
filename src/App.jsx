@@ -5,7 +5,7 @@ const LIMIT = 30;
 
 function App() {
   const [products, setProducts] = useState([]);
-  const [skip, setSkip] = useState(0);
+  const [skip, setSkip] = useState(15);
   const [total, setTotal] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
