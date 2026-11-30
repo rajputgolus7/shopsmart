@@ -1,71 +1,95 @@
-
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import ProductCard from './components/ProductCard';
+
+const LIMIT = 30;
 
 function App() {
   const [products, setProducts] = useState([]);
+  const [skip, setSkip] = useState(0);
+  const [total, setTotal] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [showCart, setShowCart] = useState(false);
 
-  // Fetch products
+  const loadingRef = useRef(null);
+  const moreData = total === null || skip < total;
+
+  async function loadProducts() {
+    if (loading || !moreData) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`https://dummyjson.com/products?limit=${LIMIT}&skip=${skip}`);
+      if (!res.ok) throw new Error('Failed to fetch products');
+      const data = await res.json();
+
+      setProducts((prev) => {
+        const existingIds = new Set(prev.map((p) => p.id));
+        const uniqueNewProducts = data.products.filter((p) => !existingIds.has(p.id));
+        return [...prev, ...uniqueNewProducts];
+      });
+
+      setSkip((prev) => prev + LIMIT);
+      setTotal(data.total);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
-    fetch('https://dummyjson.com/products?limit=100&skip=30')
-      .then(res => res.json())
-      .then(data => setProducts(data.products))
-      .catch(err => console.error('Product fetch error:', err));
-  }, []);
+    if (loading || error || !moreData || !loadingRef.current || search.trim() !== '') return;
 
-  // Add to cart
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          loadProducts();
+        }
+      },
+      { rootMargin: '0px 0px 100px 0px' }
+    );
+
+    observer.observe(loadingRef.current);
+    return () => observer.disconnect();
+  }, [skip, loading, moreData, error, search]);
+
   const handleAddToCart = (item) => {
-    setCart(prevCart => {
-      const existing = prevCart.find(p => p.id === item.id);
-
+    setCart((prevCart) => {
+      const existing = prevCart.find((p) => p.id === item.id);
       if (existing) {
-        return prevCart.map(p =>
-          p.id === item.id
-            ? { ...p, quantity: p.quantity + 1 }
-            : p
+        return prevCart.map((p) =>
+          p.id === item.id ? { ...p, quantity: p.quantity + 1 } : p
         );
       }
-
       return [...prevCart, { ...item, quantity: 1 }];
     });
-
     setShowCart(false);
   };
 
-  // Remove from cart
   const handleRemoveFromCart = (id) => {
-    setCart(prevCart => prevCart.filter(item => item.id !== id));
+    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
   };
 
-  // Change quantity
   const handleQuantityChange = (id, change) => {
-    setCart(prevCart =>
+    setCart((prevCart) =>
       prevCart
-        .map(item =>
-          item.id === id
-            ? { ...item, quantity: item.quantity + change }
-            : item
+        .map((item) =>
+          item.id === id ? { ...item, quantity: item.quantity + change } : item
         )
-        .filter(item => item.quantity > 0)
+        .filter((item) => item.quantity > 0)
     );
   };
 
-  // Cart calculations
-  const cartCount = cart.reduce(
-    (total, item) => total + item.quantity, 0
-  );
+  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+  const cartTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
 
-  const cartTotal = cart.reduce(
-    (total, item) => total + item.price * item.quantity, 0
-  );
-
-  // Search functionality
-  const filteredProducts = products.filter(product => {
+  const filteredProducts = products.filter((product) => {
     const term = search.toLowerCase().trim();
-
     return (
       product.title.toLowerCase().includes(term) ||
       product.category.toLowerCase().includes(term) ||
@@ -75,17 +99,13 @@ function App() {
 
   return (
     <div className="app">
-
-      {/* NAVBAR */}
       <div className="navbar">
-
         <img
           src="https://cdn-icons-png.flaticon.com/512/3081/3081648.png"
           alt="ShopSmart Logo"
-          className="logo"/>
-
+          className="logo"
+        />
         <span className="heading">ShopSmart</span>
-
         <span
           className="cartlogo"
           onClick={() => setShowCart(!showCart)}
@@ -97,7 +117,6 @@ function App() {
             className="img-cart"
           />
         </span>
-
         <span
           className="text"
           onClick={() => setShowCart(!showCart)}
@@ -105,94 +124,51 @@ function App() {
         >
           Cart ({cartCount})
         </span>
-
         <span className="text normal">
           <input
             type="text"
-            placeholder="Search products..."
+            placeholder="Search loaded products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </span>
-
         <span className="text">Search</span>
-
-        <span className="text normal">
-          Golu Kumar Singh
-        </span>
-
+        <span className="text normal">Golu Kumar Singh</span>
       </div>
 
-      {/* CART SECTION */}
       {showCart && (
         <div className="cart-container">
-
           <h2>Your Shopping Cart</h2>
-
           {cart.length === 0 ? (
             <p>Your cart is empty.</p>
           ) : (
             <>
-              {cart.map(item => (
+              {cart.map((item) => (
                 <div className="cart-item" key={item.id}>
-
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    width="60"
-                  />
-
+                  <img src={item.image} alt={item.title} width="60" />
                   <div>
                     <h4>{item.title}</h4>
                     <p>Price: ${item.price}</p>
-
                     <div>
-                      <button
-                        onClick={() => handleQuantityChange(item.id, -1)}
-                      >
-                        -
-                      </button>
-
-                      <span style={{ margin: '0 12px' }}>
-                        {item.quantity}
-                      </span>
-
-                      <button
-                        onClick={() => handleQuantityChange(item.id, 1)}
-                      >
-                        +
-                      </button>
+                      <button onClick={() => handleQuantityChange(item.id, -1)}>-</button>
+                      <span style={{ margin: '0 12px' }}>{item.quantity}</span>
+                      <button onClick={() => handleQuantityChange(item.id, 1)}>+</button>
                     </div>
-
                   </div>
-
-                  <button
-                    onClick={() => handleRemoveFromCart(item.id)}
-                  >
-                    Remove
-                  </button>
-
+                  <button onClick={() => handleRemoveFromCart(item.id)}>Remove</button>
                 </div>
               ))}
-
               <h3>Total: ${cartTotal.toFixed(2)}</h3>
               <p>Total Items: {cartCount}</p>
             </>
           )}
-
-          <button onClick={() => setShowCart(false)}>
-            Close Cart
-          </button>
-
+          <button onClick={() => setShowCart(false)}>Proceed to checkout</button>
         </div>
       )}
 
-      {/* PRODUCT SECTION */}
       <div className="products">
-
         {filteredProducts.length > 0 ? (
-          filteredProducts.map(product => (
-
+          filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               product={{
@@ -205,14 +181,21 @@ function App() {
               }}
               onAddToCart={handleAddToCart}
             />
-
           ))
         ) : (
-          <h2>No products found.</h2>
+          !loading && <h2>No products found.</h2>
         )}
-
       </div>
 
+      <div ref={loadingRef} style={{ textAlign: 'center', padding: '20px' }}>
+        {loading && <p>Loading more products...</p>}
+        {error && (
+          <p>
+            Failed: {error} <button onClick={loadProducts}>Retry</button>
+          </p>
+        )}
+        {!moreData && <p>You have reached the end of the catalog.</p>}
+      </div>
     </div>
   );
 }
