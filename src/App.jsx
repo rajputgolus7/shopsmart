@@ -10,7 +10,7 @@ function App() {
 
   // Fetch products
   useEffect(() => {
-    fetch('https://dummyjson.com/products?limit=50&skip=10')
+    fetch('https://dummyjson.com/products?limit=100&skip=30')
       .then(res => res.json())
       .then(data => setProducts(data.products))
       .catch(err => console.error('Product fetch error:', err));
